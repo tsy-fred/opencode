@@ -32,8 +32,14 @@ export type Endpoint2_0Input = { readonly location?: Endpoint2_0Request["query"]
 export type Endpoint2_0Output = EffectValue<ReturnType<RawClient["server.location"]["location.get"]>>
 export type LocationGetOperation<E = never> = (input?: Endpoint2_0Input) => Effect.Effect<Endpoint2_0Output, E>
 
+type Endpoint2_1Request = Parameters<RawClient["server.location"]["location.wait"]>[0]
+export type Endpoint2_1Input = { readonly location?: Endpoint2_1Request["query"]["location"] }
+export type Endpoint2_1Output = EffectValue<ReturnType<RawClient["server.location"]["location.wait"]>>
+export type LocationWaitOperation<E = never> = (input?: Endpoint2_1Input) => Effect.Effect<Endpoint2_1Output, E>
+
 export interface LocationApi<E = never> {
   readonly get: LocationGetOperation<E>
+  readonly wait: LocationWaitOperation<E>
 }
 
 type Endpoint3_0Request = Parameters<RawClient["server.agent"]["agent.list"]>[0]

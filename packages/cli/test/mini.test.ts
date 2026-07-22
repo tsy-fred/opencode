@@ -138,8 +138,9 @@ describe("mini command", () => {
     expect(result.stderr).not.toContain("You must provide a message")
   })
 
-  test("preserves a run failure exit code", async () => {
+  test("validates an explicit model after one readiness wait", async () => {
     let modelRequests = 0
+    let waitRequests = 0
     const server = Bun.serve({
       port: 0,
       fetch(request) {
@@ -148,11 +149,15 @@ describe("mini command", () => {
           return Response.json({ healthy: true, version: OPENCODE_VERSION, pid: process.pid })
         if (url.pathname === "/api/location")
           return Response.json({ directory: process.cwd(), project: { id: "global", directory: process.cwd() } })
+        if (url.pathname === "/api/location/wait") {
+          waitRequests++
+          return Response.json({ directory: process.cwd(), project: { id: "global", directory: process.cwd() } })
+        }
         if (url.pathname === "/api/model") {
           modelRequests++
           return Response.json({
             location: { directory: process.cwd(), project: { id: "global", directory: process.cwd() } },
-            data: modelRequests === 1 ? [{ id: "missing", providerID: "definitely" }] : [],
+            data: [],
           })
         }
         return new Response(undefined, { status: 404 })
@@ -164,6 +169,41 @@ describe("mini command", () => {
 
       expect(result.exitCode).toBe(1)
       expect(result.stderr).toContain("Model unavailable: definitely/missing")
+      expect(waitRequests).toBe(1)
+      expect(modelRequests).toBe(1)
+    } finally {
+      server.stop(true)
+    }
+  })
+
+  test("distinguishes catalog initialization timeout from settled model absence", async () => {
+    const server = Bun.serve({
+      port: 0,
+      fetch(request) {
+        const url = new URL(request.url)
+        if (url.pathname === "/api/health")
+          return Response.json({ healthy: true, version: OPENCODE_VERSION, pid: process.pid })
+        if (url.pathname === "/api/location")
+          return Response.json({ directory: process.cwd(), project: { id: "global", directory: process.cwd() } })
+        if (url.pathname === "/api/location/wait")
+          return Response.json(
+            {
+              _tag: "ServiceUnavailableError",
+              message: "Location catalog initialization timed out",
+              service: "location.catalog",
+            },
+            { status: 503 },
+          )
+        return new Response(undefined, { status: 404 })
+      },
+    })
+
+    try {
+      const result = await cli(["run", "--server", server.url.toString(), "--model", "definitely/missing", "hi"])
+
+      expect(result.exitCode).toBe(1)
+      expect(result.stderr).toContain("Location catalog initialization timed out")
+      expect(result.stderr).not.toContain("Model unavailable")
     } finally {
       server.stop(true)
     }

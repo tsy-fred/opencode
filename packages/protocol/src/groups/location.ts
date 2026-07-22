@@ -1,6 +1,7 @@
 import { Location } from "@opencode-ai/schema/location"
 import { Schema } from "effect"
 import { HttpApiEndpoint, HttpApiGroup, OpenApi } from "effect/unstable/httpapi"
+import { ServiceUnavailableError } from "../errors.js"
 
 export const LocationQuery = Schema.Struct({
   location: Schema.optional(
@@ -38,6 +39,21 @@ export const LocationGroup = HttpApiGroup.make("server.location")
           identifier: "v2.location.get",
           summary: "Get location",
           description: "Resolve the requested location or the server default location.",
+        }),
+      ),
+  )
+  .add(
+    HttpApiEndpoint.post("location.wait", "/api/location/wait", {
+      query: LocationQuery,
+      success: Location.Info,
+      error: ServiceUnavailableError,
+    })
+      .annotateMerge(locationQueryOpenApi)
+      .annotateMerge(
+        OpenApi.annotations({
+          identifier: "v2.location.wait",
+          summary: "Wait for location",
+          description: "Wait for the location's initial plugin generation to settle.",
         }),
       ),
   )

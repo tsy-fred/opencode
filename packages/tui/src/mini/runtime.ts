@@ -11,7 +11,7 @@
 import { SessionMessage } from "@opencode-ai/schema/session-message"
 import type { LocationRef } from "@opencode-ai/client/promise"
 import type { Config } from "../config"
-import { loadRunAgents, loadRunCommands, loadRunReferences, waitForDefaultModel } from "./catalog.shared"
+import { loadRunAgents, loadRunCommands, loadRunReferences } from "./catalog.shared"
 import {
   resolveMiniSettings,
   resolveModelInfo,
@@ -505,12 +505,15 @@ async function runInteractiveRuntime(input: RunRuntimeInput, deps: RunRuntimeDep
         return
       }
 
-      const model = await waitForDefaultModel({
-        sdk,
-        location: state.location,
-        active: () => currentModelLoad(generation, sdk),
-        signal,
-      })
+      const model = await sdk.model
+        .default(
+          { location: { directory: state.location.directory, workspace: state.location.workspaceID } },
+          { signal },
+        )
+        .then((result) =>
+          result.data ? { providerID: result.data.providerID, modelID: result.data.id } : undefined,
+        )
+        .catch(() => undefined)
       if (!currentModelLoad(generation, sdk)) return
       const [fallbackSavedVariant, info] = await Promise.all([
         input.host.preferences.resolveVariant(model),

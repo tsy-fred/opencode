@@ -5,6 +5,8 @@ import type {
   ServerGetOutput,
   LocationGetInput,
   LocationGetOutput,
+  LocationWaitInput,
+  LocationWaitOutput,
   AgentListInput,
   AgentListOutput,
   PluginListInput,
@@ -381,6 +383,18 @@ export function make(options: ClientOptions) {
             query: { location: input?.["location"] },
             successStatus: 200,
             declaredStatuses: [401, 400],
+            empty: false,
+          },
+          requestOptions,
+        ),
+      wait: (input?: LocationWaitInput, requestOptions?: RequestOptions) =>
+        request<LocationWaitOutput>(
+          {
+            method: "POST",
+            path: `/api/location/wait`,
+            query: { location: input?.["location"] },
+            successStatus: 200,
+            declaredStatuses: [503, 401, 400],
             empty: false,
           },
           requestOptions,

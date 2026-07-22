@@ -5,7 +5,6 @@ import { open } from "node:fs/promises"
 import path from "node:path"
 import { readStdin } from "../util/io"
 import { ServerConnection } from "../services/server-connection"
-import { waitForCatalogReady } from "../services/catalog"
 import { parseSessionTargetModel, resolveSessionTarget } from "../session-target"
 import { toolInlineInfo } from "@opencode-ai/tui/mini/tool"
 import { runNonInteractivePrompt } from "./noninteractive"
@@ -93,10 +92,12 @@ async function execute(input: RunCommandInput, prepared: Prepared, endpoint: End
       : undefined,
     agent: input.agent,
     prepare: async (next) => {
+      const location = { location: { directory: next.location.directory, workspace: next.location.workspaceID } }
+      if (next.model) await client.location.wait(location)
       const selected =
         next.model ??
         (await client.model
-          .default({ location: { directory: next.location.directory, workspace: next.location.workspaceID } })
+          .default(location)
           .then((result) => result.data))
       const model = selected
         ? {
@@ -105,21 +106,11 @@ async function execute(input: RunCommandInput, prepared: Prepared, endpoint: End
             variant: options.variant ?? ("variant" in selected ? selected.variant : undefined),
           }
         : undefined
+      const models = await client.model.list(location).then((result) => result.data)
       if ((options.variant ?? explicit?.variant) && !model)
         throw new RunTargetError("Cannot select a variant before selecting a model", next.session?.id)
-      if (model) {
-        await waitForCatalogReady({
-          sdk: client,
-          directory: next.location.directory,
-          workspace: next.location.workspaceID,
-          model: { providerID: model.providerID, modelID: model.id },
-        })
-        const available = await client.model.list({
-          location: { directory: next.location.directory, workspace: next.location.workspaceID },
-        })
-        if (!available.data.some((item) => item.providerID === model.providerID && item.id === model.id))
-          throw new RunTargetError(`Model unavailable: ${model.providerID}/${model.id}`, next.session?.id)
-      }
+      if (model && !models.some((item) => item.providerID === model.providerID && item.id === model.id))
+        throw new RunTargetError(`Model unavailable: ${model.providerID}/${model.id}`, next.session?.id)
       return {
         model,
         agent: input.agent

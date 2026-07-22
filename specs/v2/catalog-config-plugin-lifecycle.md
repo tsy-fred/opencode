@@ -2,6 +2,20 @@
 
 Status: **Historical decision record.** Option B, replayable Location-scoped Catalog transforms, was selected and implemented. All interfaces and flows below are historical option sketches, not current API reference; current behavior is owned by Core.
 
+## Implemented Readiness Contract
+
+Catalog list endpoints return Location-scoped snapshots and do not wait for
+plugin activation. Consumers that need an authoritative startup validation call
+`POST /api/location/wait`, which waits up to five seconds for the initial plugin
+generation to settle and returns the resolved Location. A timeout returns 503;
+clients may call the endpoint again. After the barrier settles, absence from a
+catalog or agent snapshot is authoritative until a later configuration or
+integration update.
+
+Ongoing catalog changes remain event-driven: `catalog.updated` tells frontends
+to fetch a new snapshot. The wait endpoint is only an initial-settlement barrier
+and does not turn snapshot reads into blocking operations.
+
 The decision compared where provider/model inputs live and how visible catalog state changes after boot. The designs below preserve that comparison.
 
 ## Scenarios

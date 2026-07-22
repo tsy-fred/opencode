@@ -48,6 +48,29 @@ test("exposes every standard HTTP API group", () => {
   expect(Object.keys(client.project)).toEqual(["list", "current", "directories"])
 })
 
+test("location.wait uses the explicit initial-settlement barrier", async () => {
+  let request: Request | undefined
+  const client = OpenCode.make({
+    baseUrl: "http://localhost:3000",
+    fetch: async (input, init) => {
+      request = input instanceof Request ? input : new Request(input, init)
+      return Response.json({
+        directory: "/tmp/project",
+        workspaceID: "wrk_test",
+        project: { id: "proj_test", directory: "/tmp/project" },
+      })
+    },
+  })
+
+  const result = await client.location.wait({ location: { directory: "/tmp/project", workspace: "wrk_test" } })
+
+  expect(result.workspaceID).toBe("wrk_test")
+  expect(request?.method).toBe("POST")
+  expect(request?.url).toBe(
+    "http://localhost:3000/api/location/wait?location%5Bdirectory%5D=%2Ftmp%2Fproject&location%5Bworkspace%5D=wrk_test",
+  )
+})
+
 test("server.get uses the public HTTP contract", async () => {
   let request: Request | undefined
   const client = OpenCode.make({
